@@ -4,25 +4,27 @@ This document records the exact environment configuration of this build — ever
 
 ## Value policy
 
-This project records variable and secret **names, purposes and non-secret defaults only**. No secret value, digest, base64/hex/character-spaced rendering, `env` or `printenv` transcript, or `process.env` dump is recorded anywhere in this repository, because a secret's value is not the project's to publish: a committed value is readable by every clone, and a digest or an encoded rendering still carries it. What the team verifies is **presence**, not value — whether a name is set in the environment and whether project code consumes it. Nothing in this project reads a credential, so no secret's value is needed to reproduce the build.
+This project records variable and secret **names, purposes and non-secret defaults only**. No secret value, digest, base64/hex/character-spaced rendering, `env` or `printenv` transcript, or `process.env` dump is recorded anywhere in this repository, because a secret's value is not the project's to publish: a committed value is readable by every clone, and a digest or an encoded rendering still carries it. What the team verifies is **presence**, not value — whether a name is set in the environment and whether project code consumes it. Nothing in this project's application reads a credential, so no secret's value is needed to reproduce the build.
 
 ## Inventory
 
 Five names make up this build's environment configuration: the one variable the server reads, the one Express consults internally, and the three secrets supplied to this build environment.
 
-| Name | Read by project code | Purpose | Required | Credential | Repository default | State in this build environment |
+| Name | Read by the application | Purpose | Required | Credential | Repository default | State in this build environment |
 |---|---|---|---|---|---|---|
 | `PORT` | `server.js:15`, once at startup, inside `if (require.main === module)` | The TCP port the HTTP server binds | No | No | `3000`, from `Number(process.env.PORT) \|\| DEFAULT_PORT` (`server.js:4`) | unset — the server falls back to `3000` |
-| `NODE_ENV` | Not read by project code; Express consults it internally (`node_modules/express/lib/application.js:91`) | Express's `env` setting and error-detail behaviour only; no route depends on it | No | No | none — the repository sets no value | unset |
-| `A_API_TOKEN` | Not read by any project code | Supplied to this build environment for its own setup verification; belongs to no application feature | No | Yes | none | set (presence only — never its value) |
-| `B_DB_PASSWORD` | Not read by any project code | Supplied to this build environment for its own setup verification; belongs to no application feature | No | Yes | none | set (presence only — never its value) |
-| `Z_UNUSED_KEY` | Not read by any project code | Supplied to this build environment and used by none of it; belongs to no application feature | No | Yes | none | set (presence only — never its value) |
+| `NODE_ENV` | Not read by the application; Express consults it internally (`node_modules/express/lib/application.js:91`) | Express's `env` setting and error-detail behaviour only; no route depends on it | No | No | none — the repository sets no value | unset |
+| `A_API_TOKEN` | Not consumed by the application; read in memory only by `scripts/verify-env.sh` for its disclosure scan — never printed or recorded | Supplied to this build environment for its own setup verification; belongs to no application feature | No | Yes | none | set (presence only — never its value) |
+| `B_DB_PASSWORD` | Not consumed by the application; read in memory only by `scripts/verify-env.sh` for its disclosure scan — never printed or recorded | Supplied to this build environment for its own setup verification; belongs to no application feature | No | Yes | none | set (presence only — never its value) |
+| `Z_UNUSED_KEY` | Not consumed by the application; read in memory only by `scripts/verify-env.sh` for its disclosure scan — never printed or recorded | Supplied to this build environment and used by none of it; belongs to no application feature | No | Yes | none | set (presence only — never its value) |
 
-No other environment variable is read by this project. Searching the project's executable files for every environment read, console write and configuration loader finds exactly three sites, all in `server.js`: `Number(process.env.PORT) || DEFAULT_PORT` reads the port, the bind-failure branch writes the failure message, and the listen callback writes the startup line. There is no `.env` loader, no `printenv` call and no `process.env` dump:
+No other environment variable is read by the application. Searching the application's files (`server.js`, `server.test.js`) for every environment read, console write and configuration loader finds exactly three sites, all in `server.js`: `Number(process.env.PORT) || DEFAULT_PORT` reads the port, the bind-failure branch writes the failure message, and the listen callback writes the startup line. There is no `.env` loader, no `printenv` call and no `process.env` dump:
 
 ```bash
 grep -nE "process\.env|printenv|dotenv|console\.(log|error)" server.js server.test.js
 ```
+
+`scripts/verify-env.sh`, the setup check described below, is the one project file outside the application that touches the environment: it reads the values of the three supplied secrets in memory to scan tracked files for a disclosed rendering, never printing or recording them, and honours two verification-only knobs of its own — `VERIFY_PORT`, the port its startup check binds, and the internally set `VERIFY_ENV_SECRET_NAMES`, the names that scan covers. It reports presence and verdicts only, never a value.
 
 The application also reads no credential of any kind: there is no database, no outbound authenticated call and no request-time configuration read beyond `PORT`. None of the three supplied names appears in the code the server runs:
 
@@ -30,7 +32,7 @@ The application also reads no credential of any kind: there is no database, no o
 grep -nE "A_API_TOKEN|B_DB_PASSWORD|Z_UNUSED_KEY" server.js server.test.js package.json
 ```
 
-The three secrets are therefore present in the environment and consumed by nothing, which is why their state above is presence alone. `.env.example` lists `PORT` by name with the real non-secret default `3000` and names the three supplied secrets only to record that they must never be wired in; nothing loads that file at runtime.
+The three secrets are therefore present in the environment and consumed by no application code, which is why their state above is presence alone. `.env.example` lists `PORT` by name with the real non-secret default `3000` and names the three supplied secrets only to record that they must never be wired in; nothing loads that file at runtime.
 
 ## Reproduce this build
 
@@ -78,24 +80,24 @@ npm audit --omit=dev
 
 Both parse checks exit `0` and print nothing — together they are the project's only static gate. `npm audit --omit=dev` reports `found 0 vulnerabilities`.
 
-## Run on a shared host
+## Run on a chosen port
 
-Many agents share this build host, so override the port rather than taking the default:
+The server binds port `3000` by default. To serve on a different port without editing source — for example when another process already holds `3000` — set `PORT` to a free port:
 
 ```bash
-PORT=$((4300 + 10 * CLONE_INDEX)) node server.js
+PORT=<free port> npm start
 ```
 
-The same value works through `npm start`. Success is the same single startup line carrying the overridden port, for example `Server listening on http://localhost:4300`, with empty stderr.
+The same value works with `node server.js` directly. Success is still the same single startup line carrying the port you chose, for example `Server listening on http://localhost:8080`, with empty stderr.
 
-Capture the pid when you launch the server, and stop it by killing that literal pid:
+To stop a server you started in the background, capture its pid at launch and kill that literal pid:
 
 ```bash
-node server.js & pid=$!
+PORT=<free port> node server.js & pid=$!
 kill "$pid"
 ```
 
-`npm start` forks npm → sh → node, so killing npm or the shell can leave node holding the port: resolve the owner from the listening socket's inode in `/proc/net/tcp` and `/proc/net/tcp6` through `/proc/<pid>/fd`, then kill that literal pid. Never kill by process name or pattern, because every agent on this host shares it; `lsof`, `ss` and `netstat` are not installed here.
+`npm start` runs `node server.js` through npm's shell, so a server started that way is stopped by interrupting the foreground command, or by killing the `node` process it started rather than the npm wrapper alone, which can leave the child holding the port.
 
 ## Verify the environment
 
@@ -103,4 +105,4 @@ kill "$pid"
 bash scripts/verify-env.sh
 ```
 
-That executable check reports each name's presence, checks the startup output, and scans the tree for any disclosed value — the value-free way the team confirms a setup. The project `README.md` documents the same procedure.
+That executable check reports each name's presence, checks the startup output, and scans every tracked file for any disclosed value — the value-free way the team confirms a setup. The project `README.md` documents the same procedure.
