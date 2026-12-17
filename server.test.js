@@ -9,10 +9,21 @@ let baseUrl;
 // The suite binds an ephemeral loopback port instead of 3000 so it never
 // collides with a running `npm start` and needs no externally started server.
 test.before(async () => {
-  await new Promise((resolve) => {
-    server = app.listen(0, '127.0.0.1', resolve);
+  // Express delivers a bind failure to this callback's error argument, so the
+  // hook must reject with it; the listener is recorded only once it is bound.
+  server = await new Promise((resolve, reject) => {
+    const listener = app.listen(0, '127.0.0.1', (error) => {
+      if (error) {
+        reject(error);
+        return;
+      }
+      resolve(listener);
+    });
   });
-  baseUrl = `http://127.0.0.1:${server.address().port}`;
+
+  const address = server.address();
+  assert.ok(address, 'the test listener must report the bound address');
+  baseUrl = `http://127.0.0.1:${address.port}`;
 });
 
 test.after(async () => {
