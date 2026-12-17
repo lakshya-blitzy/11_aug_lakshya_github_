@@ -47,9 +47,29 @@ The server exposes exactly these two routes:
 
 Each response has status `200` and `Content-Type: text/html; charset=utf-8`, and neither body ends with a newline. Any path that matches neither route returns Express's default `404`; Express routing is case-insensitive and tolerates a trailing slash, so `/GOOD-EVENING` and `/good-evening/` still serve these greetings.
 
-## Configuration
+## Environment variables and secrets
 
-`PORT` is the only environment variable the server reads. It is optional and non-secret, and it defaults to `3000` when unset. `.env.example` documents it by name with a placeholder value only; nothing loads that file at runtime, so the server runs on its built-in default unless `PORT` is set in the environment.
+Five names make up the configuration of this build. Each line below states what the name is for and whether project code reads it; no value of any of them is recorded in this repository.
+
+- `PORT` — the only variable the server reads. It is optional and non-secret, it selects the TCP port the server binds, `server.js` reads it once at startup inside the listen guard, and it defaults to `3000` when unset.
+- `NODE_ENV` — not set by this repository. Express consults it internally to choose its development or production error output; neither route's behaviour depends on it.
+- `A_API_TOKEN` — supplied to this build environment for its own setup verification. Nothing in this project reads it, and it is never to be wired into the server, the tests or the install.
+- `B_DB_PASSWORD` — supplied to this build environment for its own setup verification. Nothing in this project reads it, there is no database login for it to serve, and it is never to be wired in.
+- `Z_UNUSED_KEY` — supplied to this build environment for its own setup verification. Nothing in this project reads it, and it is never to be wired in.
+
+`.env.example` documents `PORT` by name with the real non-secret default `3000`, the value the server falls back to when the variable is unset. Nothing loads that file at runtime, so the server runs on its built-in default unless `PORT` is set in the environment.
+
+The policy this repository follows: variable and secret **names, purposes and non-secret defaults only** — never a value, a digest or an encoded form of one, and never a dump of the process environment. `docs/ENV_SETUP.md` is the canonical inventory of the five names and the reproduction guide a new developer follows.
+
+## Verifying the environment
+
+```bash
+bash scripts/verify-env.sh
+```
+
+Passing output reports one line per name giving its `set`/`unset` state and whether project code reads it, then boots the server and shows exactly one startup line — `Server listening on http://localhost:<port>`, with an empty stderr — and finally prints a scan verdict that no supplied value appears anywhere in the tree.
+
+A raw `env` or `printenv` transcript is deliberately not reproduced here: it is a transcript of the whole process environment rather than of this project's configuration, and reproducing it would print every value the process holds.
 
 ## Dependencies
 
