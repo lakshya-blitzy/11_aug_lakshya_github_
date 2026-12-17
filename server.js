@@ -21,6 +21,8 @@ if (require.main === module) {
       return;
     }
 
+    // The only startup output is the resolved listening port: environment
+    // values must never be logged from this process, so nothing else is printed.
     console.log(`Server listening on http://localhost:${port}`);
   });
 }
