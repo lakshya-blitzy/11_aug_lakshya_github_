@@ -106,3 +106,5 @@ bash scripts/verify-env.sh
 ```
 
 That executable check reports each name's presence, checks the startup output, and scans every tracked file for any disclosed value — the value-free way the team confirms a setup. The project `README.md` documents the same procedure.
+
+The scan reads the repository's tracked files, covers every encoded and hashed form of a supplied value — base64 and base64url, padded and unpadded, character-spaced, hex, sha256 hex and sha256 base64 — and covers the verbatim form only for values of at least eight characters, because a shorter verbatim string cannot be told apart from ordinary text.

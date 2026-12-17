@@ -69,6 +69,8 @@ bash scripts/verify-env.sh
 
 Passing output reports one line per name giving its `set`/`unset` state and whether project code reads it, then boots the server and shows exactly one startup line — `Server listening on http://localhost:<port>`, with an empty stderr — and finally prints a scan verdict that no supplied value appears in any tracked file.
 
+The scan reads the repository's tracked files, covers every encoded and hashed form of a supplied value — base64 and base64url, padded and unpadded, character-spaced, hex, sha256 hex and sha256 base64 — and covers the verbatim form only for values of at least eight characters, because a shorter verbatim string cannot be told apart from ordinary text.
+
 A raw `env` or `printenv` transcript is deliberately not reproduced here: it is a transcript of the whole process environment rather than of this project's configuration, and reproducing it would print every value the process holds.
 
 ## Dependencies
