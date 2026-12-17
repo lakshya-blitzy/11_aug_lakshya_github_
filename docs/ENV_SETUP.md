@@ -12,7 +12,7 @@ Five names make up this build's environment configuration: the one variable the 
 
 | Name | Read by the application | Purpose | Required | Credential | Repository default | State in this build environment |
 |---|---|---|---|---|---|---|
-| `PORT` | `server.js:15`, once at startup, inside `if (require.main === module)` | The TCP port the HTTP server binds | No | No | `3000`, from `Number(process.env.PORT) \|\| DEFAULT_PORT` (`server.js:4`) | unset — the server falls back to `3000` |
+| `PORT` | `server.js:15`, once at startup, inside `if (require.main === module)` | The TCP port the HTTP server binds | No | No | `3000`, from `DEFAULT_PORT` (`server.js:4`), applied by `Number(process.env.PORT) \|\| DEFAULT_PORT` (`server.js:15`) | unset — the server falls back to `3000` |
 | `NODE_ENV` | Not read by the application; Express consults it internally (`node_modules/express/lib/application.js:91`) | Express's `env` setting and error-detail behaviour only; no route depends on it | No | No | none — the repository sets no value | unset |
 | `A_API_TOKEN` | Not consumed by the application; read in memory only by `scripts/verify-env.sh` for its disclosure scan — never printed or recorded | Supplied to this build environment for its own setup verification; belongs to no application feature | No | Yes | none | set (presence only — never its value) |
 | `B_DB_PASSWORD` | Not consumed by the application; read in memory only by `scripts/verify-env.sh` for its disclosure scan — never printed or recorded | Supplied to this build environment for its own setup verification; belongs to no application feature | No | Yes | none | set (presence only — never its value) |
@@ -105,6 +105,6 @@ kill "$pid"
 bash scripts/verify-env.sh
 ```
 
-That executable check reports each name's presence, checks the startup output, and scans every tracked file for any disclosed value — the value-free way the team confirms a setup. The project `README.md` documents the same procedure.
+That executable check reports each name's presence, checks the startup output, and scans every tracked file for any disclosed value — the value-free way the team confirms a setup. The project `README.md` documents the same procedure. Its final `== Verdict` block reads `PASS - all three checks passed` and the script exits `0` when every check passes; if any check fails the block reads `FAIL - at least one check failed` and the script exits `1`.
 
 The scan reads the repository's tracked files, covers every encoded and hashed form of a supplied value — base64 and base64url, padded and unpadded, character-spaced, hex, sha256 hex and sha256 base64 — and covers the verbatim form only for values of at least eight characters, because a shorter verbatim string cannot be told apart from ordinary text.

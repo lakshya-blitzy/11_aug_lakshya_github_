@@ -26,7 +26,7 @@ npm start
 Server listening on http://localhost:3000
 ```
 
-Setting the `PORT` environment variable overrides that port without editing source, and the startup line then reports the port in use.
+Setting `PORT` to a port number overrides that port without editing source, and the startup line then reports the port in use. A value that `Number()` reads as zero or as not-a-number — `PORT=abc`, `PORT=0`, or an empty value — is discarded, so the server keeps the default `3000` (`Number(process.env.PORT) || 3000`). A value it reads as a number that is not a bindable port — negative, fractional, or above `65535` — is not discarded: the server exits `1` with `ERR_SOCKET_BAD_PORT` instead of starting.
 
 ## Test
 
@@ -67,7 +67,7 @@ The policy this repository follows: variable and secret **names, purposes and no
 bash scripts/verify-env.sh
 ```
 
-Passing output reports one line per name giving its `set`/`unset` state and whether project code reads it, then boots the server and shows exactly one startup line — `Server listening on http://localhost:<port>`, with an empty stderr — and finally prints a scan verdict that no supplied value appears in any tracked file.
+Passing output reports one line per name giving its `set`/`unset` state and whether project code reads it, then boots the server and shows exactly one startup line — `Server listening on http://localhost:<port>`, with an empty stderr — and finally prints a scan verdict that no supplied value appears in any tracked file. Its final `== Verdict` block reads `PASS - all three checks passed` and the script exits `0` when every check passes; if any check fails the block reads `FAIL - at least one check failed` and the script exits `1`.
 
 The scan reads the repository's tracked files, covers every encoded and hashed form of a supplied value — base64 and base64url, padded and unpadded, character-spaced, hex, sha256 hex and sha256 base64 — and covers the verbatim form only for values of at least eight characters, because a shorter verbatim string cannot be told apart from ordinary text.
 
