@@ -3,10 +3,12 @@ const express = require('express');
 const app = express();
 const DEFAULT_PORT = 3000;
 
+/** Answers GET / with status 200 and the body "Hello world" as text/html; charset=utf-8. */
 app.get('/', (req, res) => {
   res.send('Hello world');
 });
 
+/** Answers GET /good-evening with status 200 and the body "Good evening" as text/html; charset=utf-8. */
 app.get('/good-evening', (req, res) => {
   res.send('Good evening');
 });
