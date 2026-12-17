@@ -45,7 +45,7 @@ The server exposes exactly these two routes:
 | `GET` | `/` | `Hello world` |
 | `GET` | `/good-evening` | `Good evening` |
 
-Each response has status `200` and `Content-Type: text/html; charset=utf-8`, and neither body ends with a newline. Any other path returns Express's default `404`.
+Each response has status `200` and `Content-Type: text/html; charset=utf-8`, and neither body ends with a newline. Any path that matches neither route returns Express's default `404`; Express routing is case-insensitive and tolerates a trailing slash, so `/GOOD-EVENING` and `/good-evening/` still serve these greetings.
 
 ## Configuration
 
