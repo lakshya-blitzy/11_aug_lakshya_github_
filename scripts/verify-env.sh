@@ -6,8 +6,9 @@
 # No rendered form of a supplied secret is ever produced: the values of
 # A_API_TOKEN, B_DB_PASSWORD and Z_UNUSED_KEY are never printed, encoded,
 # hashed, written to a file or placed on a command line (every local process
-# can read /proc/<pid>/cmdline). They are read only inside the node process
-# that searches for them, and only its verdict is reported.
+# can read /proc/<pid>/cmdline). The disclosure scan reads them inside one
+# node process and reports only its verdicts; check 1 additionally tests in the
+# shell whether each name is set, and reports only `set` or `unset`.
 #
 # Usage:  bash scripts/verify-env.sh
 # Knob:   VERIFY_PORT=<port>  port the startup check binds (default: a free port)
@@ -73,6 +74,13 @@ const { execFileSync } = require('node:child_process');
 const mode = process.argv[1];
 const targets = process.argv.slice(2);
 const names = (process.env.VERIFY_ENV_SECRET_NAMES || '').split(',').filter(Boolean);
+
+// An empty list would compare nothing and still print a clean summary, which
+// must never be read as a scan that found nothing.
+if (names.length === 0) {
+  process.stderr.write('scan: the secret-name list is empty - refusing to report a scan verdict\n');
+  process.exit(2);
+}
 
 if (mode !== 'tracked' && mode !== 'streams') {
   process.stderr.write(`scan: unknown mode "${mode || ''}"\n`);
@@ -214,6 +222,19 @@ if [ -z "${SCAN_PROGRAM//[[:space:]]/}" ]; then
   printf 'verify-env.sh: the disclosure-scan program came out empty - refusing to report a scan verdict\n' >&2
   exit 1
 fi
+
+# A scan that reported no verdict for a name it was given skipped that secret,
+# so its remaining clean lines would be vacuously green.
+scan_covered_every_secret_name() {
+  local scan_output=$1 name
+  for name in "${SECRET_NAMES[@]}"; do
+    if ! grep -qE "^   ${name} (clean|FOUND|unset) - " <<<"$scan_output"; then
+      printf '   FAIL the disclosure scan reported no verdict for %s\n' "$name"
+      return 1
+    fi
+  done
+  return 0
+}
 
 out_file=''
 err_file=''
@@ -429,7 +450,12 @@ check_startup_shape() {
   stream_scan=$(node -e "$SCAN_PROGRAM" streams "$out_file" "$err_file") || stream_status=$?
   if [ -n "$stream_scan" ]; then printf '%s\n' "$stream_scan"; fi
 
-  if grep -qE '^   no supplied value rendering found in [0-9]+ stream file\(s\)$' <<<"$stream_scan"; then
+  if [ "$stream_status" -eq 2 ]; then
+    failures=1
+    printf '   FAIL the disclosure scan refused to run - it was given no secret name, so it compared nothing\n'
+  elif ! scan_covered_every_secret_name "$stream_scan"; then
+    failures=1
+  elif grep -qE '^   no supplied value rendering found in [0-9]+ stream file\(s\)$' <<<"$stream_scan"; then
     if [ "$stream_status" -eq 0 ]; then
       printf '   ok   no supplied value rendering in either stream\n'
     else
@@ -454,6 +480,12 @@ check_disclosure_scan() {
   scan_status=0
   scan_output=$(node -e "$SCAN_PROGRAM" tracked) || scan_status=$?
   if [ -n "$scan_output" ]; then printf '%s\n' "$scan_output"; fi
+
+  if [ "$scan_status" -eq 2 ]; then
+    printf '   FAIL the disclosure scan refused to run - it was given no secret name, so it compared nothing\n'
+    return 1
+  fi
+  scan_covered_every_secret_name "$scan_output" || return 1
 
   if grep -qE '^   no supplied value found in [0-9]+ tracked files$' <<<"$scan_output"; then
     if [ "$scan_status" -eq 0 ]; then
